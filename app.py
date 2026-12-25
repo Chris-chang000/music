@@ -1,5 +1,4 @@
 import os
-import tempfile
 import streamlit as st
 import pandas as pd
 from sklearn.preprocessing import StandardScaler
@@ -152,7 +151,15 @@ with st.expander("🎧 進階功能：上傳音檔自動辨別語言、曲風並
         st.audio(uploaded_file)
         if st.button("開始分析音檔曲風"):
             with st.spinner("正在辨識語言與解析 9 項音訊特徵..."):
-                # --- 步驟 1：使用 faster-whisper tiny 聽音辨識語言 ---
+                # --- 步驟 1：先用 librosa 讀取音檔（直接繞過 PyAV 的 metadata_errors 錯誤）---
+                uploaded_file.seek(0)
+                try:
+                    y, sr = librosa.load(uploaded_file, offset=20, duration=30)
+                except Exception:
+                    uploaded_file.seek(0)
+                    y, sr = librosa.load(uploaded_file, duration=30)
+
+                # --- 步驟 2：將波形轉成 16kHz 直接丟給 faster-whisper 辨識語言 ---
                 lang_to_genre = {
                     'ja': ['j-pop'],
                     'ko': ['k-pop'],
@@ -166,18 +173,11 @@ with st.expander("🎧 進階功能：上傳音檔自動辨別語言、曲風並
                 }
                 detected_lang = None
                 detected_lang_name = "未鎖定（依純音訊特徵比對）"
-                tmp_path = None
                 try:
                     whisper_model = load_whisper_model()
-                    ext = os.path.splitext(uploaded_file.name)[1] or ".mp3"
-                    with tempfile.NamedTemporaryFile(delete=False, suffix=ext) as tmp:
-                        uploaded_file.seek(0)
-                        tmp.write(uploaded_file.read())
-                        tmp_path = tmp.name
-
-                    # 關掉 vad_filter，避免音樂伴奏把人聲濾掉
+                    y_16k = librosa.resample(y, orig_sr=sr, target_sr=16000).astype(np.float32)
                     _, info = whisper_model.transcribe(
-                        tmp_path,
+                        y_16k,
                         beam_size=1,
                         vad_filter=False,
                         condition_on_previous_text=False
@@ -191,18 +191,8 @@ with st.expander("🎧 進階功能：上傳音檔自動辨別語言、曲風並
                 except Exception as e:
                     st.error(f"語音辨識錯誤：{e}")
                     detected_lang = None
-                finally:
-                    if tmp_path and os.path.exists(tmp_path):
-                        os.remove(tmp_path)
 
-                # --- 步驟 2：讀取音檔並抽出 9 項音訊特徵（對齊 dataset.csv）---
-                uploaded_file.seek(0)
-                try:
-                    y, sr = librosa.load(uploaded_file, offset=20, duration=30)
-                except Exception:
-                    uploaded_file.seek(0)
-                    y, sr = librosa.load(uploaded_file, duration=30)
-
+                # --- 步驟 3：抽出 9 項音訊特徵（對齊 dataset.csv）---
                 # 1) Tempo (BPM)
                 onset_env = librosa.onset.onset_strength(y=y, sr=sr)
                 tempo, _ = librosa.beat.beat_track(onset_envelope=onset_env, sr=sr)
@@ -243,7 +233,7 @@ with st.expander("🎧 進階功能：上傳音檔自動辨別語言、曲風並
                 chroma = librosa.feature.chroma_stft(y=y, sr=sr)
                 valence = float(np.clip(0.5 * centroid_norm + 0.3 * bpm_score + 0.2 * np.std(np.mean(chroma, axis=1)), 0, 1))
 
-                # --- 步驟 3：篩選對應語言或主流曲風曲庫，計算餘弦相似度 ---
+                # --- 步驟 4：篩選對應語言或主流曲風曲庫，計算餘弦相似度 ---
                 audio_feats = [
                     'danceability', 'energy', 'loudness', 'speechiness',
                     'acousticness', 'instrumentalness', 'liveness', 'valence', 'tempo'
