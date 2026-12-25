@@ -29,7 +29,7 @@ def load_data():
 df, X_scaled = load_data()
 
 # 極簡操作區：可搜歌名或歌手名字
-song_input = st.text_input("輸入歌名或歌手關鍵字", placeholder="例如：Shape of You、Ed Sheeran、周杰倫")
+song_input = st.text_input("輸入歌名或歌手關鍵字", placeholder="例如：Shape of You、Ed Sheeran、jay chou")
 
 if st.button("推薦 5 首類似歌曲", type="primary") and song_input:
     # 同時搜尋歌名 (track_name) 與歌手 (artists)
