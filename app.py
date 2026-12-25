@@ -3,6 +3,8 @@ import streamlit as st
 import pandas as pd
 from sklearn.preprocessing import StandardScaler
 from sklearn.metrics.pairwise import cosine_similarity
+import numpy as np
+import librosa
 
 st.set_page_config(page_title="音樂推薦系統", page_icon="🎵", layout="centered")
 
@@ -138,7 +140,75 @@ def load_data():
 
 df, X_scaled = load_data()
 df['artists_zh'] = df['artists'].apply(translate_artists)
+with st.expander("🎧 進階功能：上傳音檔自動辨別曲風並推薦"):
+    uploaded_file = st.file_uploader("上傳 .mp3 或 .wav 音檔（建議 10~30 秒片段）", type=["mp3", "wav"])
+    if uploaded_file is not None:
+        st.audio(uploaded_file)
+        if st.button("開始分析音檔曲風"):
+            with st.spinner("正在解析音訊特徵..."):
+                # 只讀前 30 秒，速度最快、不會卡住
+                y, sr = librosa.load(uploaded_file, duration=30)
 
+                # 1. 抽取與資料庫對應的基礎特徵
+                tempo, _ = librosa.beat.beat_track(y=y, sr=sr)
+                tempo = float(np.atleast_1d(tempo)[0])
+                rms = librosa.feature.rms(y=y)[0]
+                energy = float(np.clip(np.mean(rms) * 3.5, 0, 1))
+                loudness = float(np.clip(librosa.amplitude_to_db(rms).mean(), -60, 0))
+                zcr = float(np.mean(librosa.feature.zero_crossing_rate(y)))
+                acousticness = float(np.clip(1.0 - zcr * 5.0, 0, 1))
+
+                # 2. 用這 4 個特徵跟現有資料庫算餘弦相似度
+                audio_feats = ['energy', 'loudness', 'acousticness', 'tempo']
+                scaler_audio = StandardScaler()
+                X_audio = scaler_audio.fit_transform(df[audio_feats].fillna(0))
+                user_vec = scaler_audio.transform([[energy, loudness, acousticness, tempo]])
+
+                sim_scores = cosine_similarity(user_vec, X_audio)[0]
+                top_idx = sim_scores.argsort()[::-1][:50]
+
+                # 3. 取前 50 首最像的歌投票決定最可能的曲風
+                top_genres = df.iloc[top_idx]['track_genre'].value_counts()
+                pred_genre = top_genres.index[0]
+                pred_genre_zh = genre_map.get(pred_genre, pred_genre)
+
+                st.markdown(f"""
+                    <div style="
+                        background-color: rgba(15, 18, 35, 0.85);
+                        border-left: 5px solid #72efdd;
+                        padding: 14px 18px;
+                        border-radius: 10px;
+                        margin: 12px 0;
+                        color: #FFFFFF;
+                    ">
+                        <div style="font-size: 18px; font-weight: bold;">
+                            🎯 判斷曲風：<span style="color: #72efdd;">{pred_genre_zh}</span>
+                        </div>
+                        <div style="font-size: 13px; color: #d8c8f0; margin-top: 6px;">
+                            偵測 BPM：{tempo:.1f} ｜ 能量感：{energy:.2f} ｜ 響度：{loudness:.1f} dB ｜ 原聲度：{acousticness:.2f}
+                        </div>
+                    </div>
+                """, unsafe_allow_html=True)
+
+                # 4. 順便列出最像的 5 首歌
+                rec_idx, rec_scores, seen = [], [], set()
+                for idx_i in top_idx:
+                    artist = df.loc[idx_i, 'artists']
+                    if artist not in seen:
+                        seen.add(artist)
+                        rec_idx.append(idx_i)
+                        rec_scores.append(f"{sim_scores[idx_i] * 100:.2f}%")
+                    if len(rec_idx) == 5:
+                        break
+
+                audio_res = df.iloc[rec_idx][['track_name', 'artists_zh', 'track_genre']].copy()
+                audio_res['track_genre'] = audio_res['track_genre'].map(lambda g: genre_map.get(g, g))
+                audio_res['相似度'] = rec_scores
+                audio_res = audio_res.rename(columns={
+                    'track_name': '歌名', 'artists_zh': '歌手', 'track_genre': '曲風'
+                }).reset_index(drop=True)
+                audio_res.index += 1
+                st.table(audio_res)
 song_input = st.text_input("輸入歌名或歌手關鍵字", placeholder="例如：Shape of You、周杰倫、林俊傑")
 
 if st.button("推薦 5 首類似歌曲", type="primary") and song_input:
