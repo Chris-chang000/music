@@ -14,7 +14,7 @@ st.markdown("""
         color: white;
     }
     div.stButton > button:first-child {
-        background-color: #1DB954;
+        background-color:#181818;
         color: white;
         border: none;
         border-radius: 20px;
