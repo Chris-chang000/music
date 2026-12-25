@@ -175,14 +175,21 @@ with st.expander("🎧 進階功能：上傳音檔自動辨別語言、曲風並
                         tmp.write(uploaded_file.read())
                         tmp_path = tmp.name
 
-                    _, info = whisper_model.transcribe(tmp_path, beam_size=1, vad_filter=True)
+                    # 關掉 vad_filter，避免音樂伴奏把人聲濾掉
+                    _, info = whisper_model.transcribe(
+                        tmp_path,
+                        beam_size=1,
+                        vad_filter=False,
+                        condition_on_previous_text=False
+                    )
                     prob_pct = info.language_probability * 100
-                    if info.language in lang_to_genre and info.language_probability >= 0.4:
+                    if info.language in lang_to_genre and info.language_probability >= 0.25:
                         detected_lang = lang_to_genre[info.language]
                         detected_lang_name = f"{lang_names[info.language]}（信心度 {prob_pct:.0f}%）"
-                    elif info.language in lang_names:
-                        detected_lang_name = f"{lang_names[info.language]}（信心度 {prob_pct:.0f}%，採全主流曲風比對）"
-                except Exception:
+                    else:
+                        detected_lang_name = f"偵測為 {info.language}（信心度 {prob_pct:.0f}%，採全主流曲風比對）"
+                except Exception as e:
+                    st.error(f"語音辨識錯誤：{e}")
                     detected_lang = None
                 finally:
                     if tmp_path and os.path.exists(tmp_path):
