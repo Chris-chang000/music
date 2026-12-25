@@ -113,7 +113,7 @@ def load_data():
     df = pd.read_csv(csv_path)
     custom_path = os.path.join(os.path.dirname(__file__), 'custom_songs.csv')
     if os.path.exists(custom_path):
-    df = pd.concat([df, pd.read_csv(custom_path)], ignore_index=True)
+        df = pd.concat([df, pd.read_csv(custom_path)], ignore_index=True)
     df = df.drop_duplicates(subset=['track_name', 'artists']).reset_index(drop=True)
     features = ['danceability', 'energy', 'loudness', 'speechiness',
                 'acousticness', 'instrumentalness', 'liveness', 'valence', 'tempo']
