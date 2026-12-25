@@ -1,3 +1,4 @@
+import os
 import streamlit as st
 import pandas as pd
 from sklearn.preprocessing import StandardScaler
@@ -17,7 +18,8 @@ genre_map = {
 
 @st.cache_data
 def load_data():
-    df = pd.read_csv('dataset.csv')
+    csv_path = os.path.join(os.path.dirname(__file__), 'dataset.csv')
+    df = pd.read_csv(csv_path)
     df = df.drop_duplicates(subset=['track_name', 'artists']).reset_index(drop=True)
     features = ['danceability', 'energy', 'loudness', 'speechiness',
                 'acousticness', 'instrumentalness', 'liveness', 'valence', 'tempo']
@@ -26,19 +28,23 @@ def load_data():
 
 df, X_scaled = load_data()
 
-# 極簡操作區：只有一個輸入框 + 按鈕
-song_input = st.text_input("輸入歌名關鍵字", placeholder="例如：Shape of You、Blinding Lights")
+# 極簡操作區：可搜歌名或歌手名字
+song_input = st.text_input("輸入歌名或歌手關鍵字", placeholder="例如：Shape of You、Ed Sheeran、周杰倫")
 
 if st.button("推薦 5 首類似歌曲", type="primary") and song_input:
-    matches = df[df['track_name'].str.contains(song_input, case=False, na=False)]
+    # 同時搜尋歌名 (track_name) 與歌手 (artists)
+    matches = df[
+        df['track_name'].str.contains(song_input, case=False, na=False) |
+        df['artists'].str.contains(song_input, case=False, na=False)
+    ]
     if matches.empty:
-        st.warning("找不到這首歌，換個關鍵字試試看！")
+        st.warning("找不到這首歌或這位歌手，換個關鍵字試試看！")
     else:
         idx = matches.sort_values(by='popularity', ascending=False).index[0]
         target = df.loc[idx]
         genre_zh = genre_map.get(target['track_genre'], target['track_genre'])
 
-        st.info(f"輸入歌曲：**{target['track_name']}** — {target['artists']}（{genre_zh}）")
+        st.info(f"基準歌曲：**{target['track_name']}** — {target['artists']}（{genre_zh}）")
 
         # 固定條件：同曲風 + 熱門度 >= 50（找不到就自動放寬）
         mask = (df['popularity'] >= 50) & (df.index != idx) & (df['track_genre'] == target['track_genre'])
