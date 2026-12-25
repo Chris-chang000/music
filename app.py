@@ -93,7 +93,8 @@ artist_map = {
     'Accusefive': '告五人', 'EggPlantEgg': '茄子蛋', 'No Party For Cao Dong': '草東沒有派對',
     'Hins Cheung': '張敬軒', 'Joey Yung': '容祖兒', 'Miriam Yeung': '楊千嬅',
     'Leo Ku': '古巨基', 'Hacken Lee': '李克勤', 'Jacky Cheung': '張學友',
-    'Andy Lau': '劉德華', 'Leslie Cheung': '張國榮', 'Faye Wong': '王菲','Gary Chaw': '曹格', 'Pets Tseng': '曾沛慈', 'Cheer Chen': '陳綺貞',
+    'Andy Lau': '劉德華', 'Leslie Cheung': '張國榮', 'Faye Wong': '王菲',
+    'Gary Chaw': '曹格', 'Pets Tseng': '曾沛慈', 'Cheer Chen': '陳綺貞',
 }
 
 def translate_artists(artist_str):
@@ -111,13 +112,13 @@ def load_data():
     csv_path = os.path.join(os.path.dirname(__file__), 'dataset.csv')
     df = pd.read_csv(csv_path)
     df = df.drop_duplicates(subset=['track_name', 'artists']).reset_index(drop=True)
-    df['artists_zh'] = df['artists'].apply(translate_artists)
     features = ['danceability', 'energy', 'loudness', 'speechiness',
                 'acousticness', 'instrumentalness', 'liveness', 'valence', 'tempo']
     X_scaled = StandardScaler().fit_transform(df[features].fillna(0))
     return df, X_scaled
 
 df, X_scaled = load_data()
+df['artists_zh'] = df['artists'].apply(translate_artists)
 
 song_input = st.text_input("輸入歌名或歌手關鍵字", placeholder="例如：Shape of You、周杰倫、林俊傑")
 
@@ -135,7 +136,7 @@ if st.button("推薦 5 首類似歌曲", type="primary") and song_input:
         target = df.loc[idx]
         genre_zh = genre_map.get(target['track_genre'], target['track_genre'])
 
-        # 基準歌曲：深色底 + 粉紫左邊框 + 清楚純白字
+        # 參考歌曲：深色底 + 粉紫左邊框 + 清楚純白字
         st.markdown(f"""
             <div style="
                 background-color: rgba(15, 18, 35, 0.85);
@@ -182,3 +183,20 @@ if st.button("推薦 5 首類似歌曲", type="primary") and song_input:
         result.index += 1
 
         st.table(result)
+else:
+    # 還沒搜尋時顯示三張玻璃感資訊卡
+    st.markdown("<div style='height: 24px;'></div>", unsafe_allow_html=True)
+    c1, c2, c3 = st.columns(3)
+    card_style = (
+        "background: rgba(255, 255, 255, 0.08);"
+        "border: 1px solid rgba(255, 255, 255, 0.16);"
+        "border-radius: 14px;"
+        "padding: 18px 12px;"
+        "text-align: center;"
+    )
+    with c1:
+        st.markdown(f"<div style='{card_style}'><div style='font-size: 24px; font-weight: bold; color: #f107a3;'>{len(df):,}</div><div style='font-size: 13px; color: #d8c8f0; margin-top: 4px;'>首收錄歌曲</div></div>", unsafe_allow_html=True)
+    with c2:
+        st.markdown(f"<div style='{card_style}'><div style='font-size: 24px; font-weight: bold; color: #c77dff;'>9 項</div><div style='font-size: 13px; color: #d8c8f0; margin-top: 4px;'>Spotify 音訊特徵</div></div>", unsafe_allow_html=True)
+    with c3:
+        st.markdown(f"<div style='{card_style}'><div style='font-size: 24px; font-weight: bold; color: #72efdd;'>餘弦相似度</div><div style='font-size: 13px; color: #d8c8f0; margin-top: 4px;'>即時比對計算</div></div>", unsafe_allow_html=True)
