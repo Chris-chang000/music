@@ -44,7 +44,7 @@ if st.button("推薦 5 首類似歌曲", type="primary") and song_input:
         target = df.loc[idx]
         genre_zh = genre_map.get(target['track_genre'], target['track_genre'])
 
-        st.info(f"基準歌曲：**{target['track_name']}** — {target['artists']}（{genre_zh}）")
+        st.info(f"歌曲：**{target['track_name']}** — {target['artists']}（{genre_zh}）")
 
         # 固定條件：同曲風 + 熱門度 >= 50（找不到就自動放寬）
         mask = (df['popularity'] >= 50) & (df.index != idx) & (df['track_genre'] == target['track_genre'])
