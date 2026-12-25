@@ -65,22 +65,20 @@ st.markdown("""
         color: #FFFFFF !important;
         border-bottom: 1px solid rgba(255, 255, 255, 0.15) !important;
     }
-.stTextInput input {
-    background-color: rgba(255, 255, 255, 0.85) !important;
-    color: #000000 !important;
-    border: 1px solid rgba(255, 255, 255, 0.3) !important;
-    border-radius: 12px !important;
-    padding: 12px 16px !important;
-}
-
-.stTextInput input::placeholder {
-    color: rgba(0, 0, 0, 0.5) !important;
-}
-
-.stTextInput input:focus {
-    border-color: #c084fc !important;
-    box-shadow: 0 0 0 2px rgba(192, 132, 252, 0.35) !important;
-}
+    .stTextInput input {
+        background-color: rgba(255, 255, 255, 0.85) !important;
+        color: #000000 !important;
+        border: 1px solid rgba(255, 255, 255, 0.3) !important;
+        border-radius: 12px !important;
+        padding: 12px 16px !important;
+    }
+    .stTextInput input::placeholder {
+        color: rgba(0, 0, 0, 0.5) !important;
+    }
+    .stTextInput input:focus {
+        border-color: #c084fc !important;
+        box-shadow: 0 0 0 2px rgba(192, 132, 252, 0.35) !important;
+    }
     </style>
 """, unsafe_allow_html=True)
 
@@ -140,37 +138,95 @@ def load_data():
 
 df, X_scaled = load_data()
 df['artists_zh'] = df['artists'].apply(translate_artists)
+
 with st.expander("🎧 進階功能：上傳音檔自動辨別曲風並推薦"):
     uploaded_file = st.file_uploader("上傳 .mp3 或 .wav 音檔（建議 10~30 秒片段）", type=["mp3", "wav"])
     if uploaded_file is not None:
         st.audio(uploaded_file)
         if st.button("開始分析音檔曲風"):
-            with st.spinner("正在解析音訊特徵..."):
-                # 只讀前 30 秒，速度最快、不會卡住
-                y, sr = librosa.load(uploaded_file, duration=30)
+            with st.spinner("正在解析 9 項音訊特徵..."):
+                # 1. 避開前奏，嘗試讀取中間 30 秒片段
+                try:
+                    y, sr = librosa.load(uploaded_file, offset=20, duration=30)
+                except Exception:
+                    uploaded_file.seek(0)
+                    y, sr = librosa.load(uploaded_file, duration=30)
 
-                # 1. 抽取與資料庫對應的基礎特徵
-                tempo, _ = librosa.beat.beat_track(y=y, sr=sr)
+                # --- 抽出 9 項音訊特徵（對齊 dataset.csv）---
+                # 1) Tempo (BPM)
+                onset_env = librosa.onset.onset_strength(y=y, sr=sr)
+                tempo, _ = librosa.beat.beat_track(onset_envelope=onset_env, sr=sr)
                 tempo = float(np.atleast_1d(tempo)[0])
-                rms = librosa.feature.rms(y=y)[0]
-                energy = float(np.clip(np.mean(rms) * 3.5, 0, 1))
-                loudness = float(np.clip(librosa.amplitude_to_db(rms).mean(), -60, 0))
-                zcr = float(np.mean(librosa.feature.zero_crossing_rate(y)))
-                acousticness = float(np.clip(1.0 - zcr * 5.0, 0, 1))
 
-                # 2. 用這 4 個特徵跟現有資料庫算餘弦相似度
-                audio_feats = ['energy', 'loudness', 'acousticness', 'tempo']
+                # 2) Energy (能量感)
+                rms = librosa.feature.rms(y=y)[0]
+                energy = float(np.clip(np.mean(rms) * 4.0, 0, 1))
+
+                # 3) Loudness (響度 dB)
+                loudness = float(np.clip(librosa.amplitude_to_db(rms, ref=1.0).mean() + 10, -40, 0))
+
+                # 4) Acousticness (原聲度：過零率與頻譜重心越低越偏向原聲樂器)
+                zcr = float(np.mean(librosa.feature.zero_crossing_rate(y)))
+                centroid = float(np.mean(librosa.feature.spectral_centroid(y=y, sr=sr)))
+                centroid_norm = np.clip(centroid / (sr / 2), 0, 1)
+                acousticness = float(np.clip(1.0 - (zcr * 5.0 + centroid_norm * 1.2), 0, 1))
+
+                # 5) Danceability (舞曲感：節拍明顯度 + BPM 落在 95~135 區間加分)
+                beat_regularity = np.clip(np.std(onset_env) / (np.mean(onset_env) + 1e-6), 0, 2) / 2.0
+                bpm_score = 1.0 - min(abs(tempo - 118) / 80.0, 1.0)
+                danceability = float(np.clip(0.55 * beat_regularity + 0.45 * bpm_score, 0, 1))
+
+                # 6) Speechiness (語音感：過零率偏高且動態起伏大)
+                mfcc = librosa.feature.mfcc(y=y, sr=sr, n_mfcc=13)
+                speechiness = float(np.clip(zcr * 3.0 + np.std(mfcc[1]) / 300.0, 0, 1))
+
+                # 7) Instrumentalness (器樂度：看諧波/打擊樂與頻譜頻寬分布估算)
+                y_harm, y_perc = librosa.effects.hpss(y)
+                harm_ratio = float(np.mean(np.abs(y_harm)) / (np.mean(np.abs(y_harm)) + np.mean(np.abs(y_perc)) + 1e-6))
+                instrumentalness = float(np.clip((harm_ratio - 0.55) * 1.5, 0, 1))
+
+                # 8) Liveness (現場感：頻譜平坦度越高代表背景殘響/群眾底噪越明顯)
+                flatness = float(np.mean(librosa.feature.spectral_flatness(y=y)))
+                liveness = float(np.clip(flatness * 8.0, 0, 1))
+
+                # 9) Valence (情緒正負向：頻譜越明亮、節奏越快越偏正向)
+                chroma = librosa.feature.chroma_stft(y=y, sr=sr)
+                valence = float(np.clip(0.5 * centroid_norm + 0.3 * bpm_score + 0.2 * np.std(np.mean(chroma, axis=1)), 0, 1))
+
+                # --- 與資料庫 9 項特徵做標準化與餘弦相似度比對 ---
+                audio_feats = [
+                    'danceability', 'energy', 'loudness', 'speechiness',
+                    'acousticness', 'instrumentalness', 'liveness', 'valence', 'tempo'
+                ]
+                main_genres = [
+                    'pop', 'rock', 'hip-hop', 'r-n-b', 'electronic', 'dance',
+                    'indie', 'jazz', 'classical', 'metal', 'country',
+                    'mandopop', 'cantopop', 'k-pop', 'j-pop'
+                ]
+                sub_df = df[(df['track_genre'].isin(main_genres)) & (df['popularity'] >= 40)].reset_index(drop=True)
+                if len(sub_df) < 100:
+                    sub_df = df.copy().reset_index(drop=True)
+
                 scaler_audio = StandardScaler()
-                X_audio = scaler_audio.fit_transform(df[audio_feats].fillna(0))
-                user_vec = scaler_audio.transform([[energy, loudness, acousticness, tempo]])
+                X_audio = scaler_audio.fit_transform(sub_df[audio_feats].fillna(0))
+                user_vec = scaler_audio.transform([[
+                    danceability, energy, loudness, speechiness,
+                    acousticness, instrumentalness, liveness, valence, tempo
+                ]])
 
                 sim_scores = cosine_similarity(user_vec, X_audio)[0]
-                top_idx = sim_scores.argsort()[::-1][:50]
+                top_idx = sim_scores.argsort()[::-1][:60]
 
-                # 3. 取前 50 首最像的歌投票決定最可能的曲風
-                top_genres = df.iloc[top_idx]['track_genre'].value_counts()
-                pred_genre = top_genres.index[0]
+                # 統計前 60 首的 Top 3 曲風比例
+                top_genres = sub_df.iloc[top_idx]['track_genre'].value_counts()
+                top3 = top_genres.head(3)
+                pred_genre = top3.index[0]
                 pred_genre_zh = genre_map.get(pred_genre, pred_genre)
+
+                top3_text = " ｜ ".join([
+                    f"{genre_map.get(g, g)} ({cnt/len(top_idx)*100:.0f}%)"
+                    for g, cnt in top3.items()
+                ])
 
                 st.markdown(f"""
                     <div style="
@@ -182,18 +238,22 @@ with st.expander("🎧 進階功能：上傳音檔自動辨別曲風並推薦"):
                         color: #FFFFFF;
                     ">
                         <div style="font-size: 18px; font-weight: bold;">
-                            🎯 判斷曲風：<span style="color: #72efdd;">{pred_genre_zh}</span>
+                            🎯 最可能曲風：<span style="color: #72efdd;">{pred_genre_zh}</span>
                         </div>
-                        <div style="font-size: 13px; color: #d8c8f0; margin-top: 6px;">
-                            偵測 BPM：{tempo:.1f} ｜ 能量感：{energy:.2f} ｜ 響度：{loudness:.1f} dB ｜ 原聲度：{acousticness:.2f}
+                        <div style="font-size: 13px; color: #f3e8ff; margin-top: 6px;">
+                            📊 前三名機率：{top3_text}
+                        </div>
+                        <div style="font-size: 12px; color: #b8a8d8; margin-top: 8px; line-height: 1.6;">
+                            BPM：{tempo:.1f} ｜ 舞曲感：{danceability:.2f} ｜ 能量：{energy:.2f} ｜ 響度：{loudness:.1f} dB<br>
+                            語音感：{speechiness:.2f} ｜ 原聲度：{acousticness:.2f} ｜ 器樂度：{instrumentalness:.2f} ｜ 現場感：{liveness:.2f} ｜ 情緒：{valence:.2f}
                         </div>
                     </div>
                 """, unsafe_allow_html=True)
 
-                # 4. 順便列出最像的 5 首歌
+                # 列出最像的 5 首歌
                 rec_idx, rec_scores, seen = [], [], set()
                 for idx_i in top_idx:
-                    artist = df.loc[idx_i, 'artists']
+                    artist = sub_df.loc[idx_i, 'artists']
                     if artist not in seen:
                         seen.add(artist)
                         rec_idx.append(idx_i)
@@ -201,7 +261,7 @@ with st.expander("🎧 進階功能：上傳音檔自動辨別曲風並推薦"):
                     if len(rec_idx) == 5:
                         break
 
-                audio_res = df.iloc[rec_idx][['track_name', 'artists_zh', 'track_genre']].copy()
+                audio_res = sub_df.iloc[rec_idx][['track_name', 'artists_zh', 'track_genre']].copy()
                 audio_res['track_genre'] = audio_res['track_genre'].map(lambda g: genre_map.get(g, g))
                 audio_res['相似度'] = rec_scores
                 audio_res = audio_res.rename(columns={
@@ -209,6 +269,7 @@ with st.expander("🎧 進階功能：上傳音檔自動辨別曲風並推薦"):
                 }).reset_index(drop=True)
                 audio_res.index += 1
                 st.table(audio_res)
+
 song_input = st.text_input("輸入歌名或歌手關鍵字", placeholder="例如：Shape of You、周杰倫、林俊傑")
 
 if st.button("推薦 5 首類似歌曲", type="primary") and song_input:
@@ -331,6 +392,6 @@ else:
     # 底部小說明
     st.markdown("""
         <div style='margin-top: 20px; padding: 12px 16px; background: rgba(255,255,255,0.04); border-radius: 10px; font-size: 12px; color: #b8a8d8; text-align: center;'>
-             推薦原理：依據舞曲感、能量、響度、語音感、原聲度、節奏速度  等特徵，即時計算相似度。
+             推薦原理：依據舞曲感、能量、響度、語音感、原聲度、節奏速度 等特徵，即時計算相似度。
         </div>
     """, unsafe_allow_html=True)
