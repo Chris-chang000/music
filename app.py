@@ -219,43 +219,48 @@ else:
         st.markdown(f"<div style='{card_style}'><div style='font-size: 24px; font-weight: bold; color: #c77dff;'>{df['track_genre'].nunique()} 種</div><div style='font-size: 13px; color: #d8c8f0; margin-top: 4px;'>音樂曲風</div></div>", unsafe_allow_html=True)
     with c3:
         st.markdown(f"<div style='{card_style}'><div style='font-size: 24px; font-weight: bold; color: #72efdd;'>相似度</div><div style='font-size: 13px; color: #d8c8f0; margin-top: 4px;'>即時比對計算</div></div>", unsafe_allow_html=True)
-    # 曲風膠囊標籤
-    st.markdown("<div style='margin-top: 28px; margin-bottom: 10px; font-size: 15px; font-weight: bold; color: #e0d4f7;'>🎧 支援熱門曲風</div>", unsafe_allow_html=True)
-    tag_genres = ['mandopop', 'k-pop', 'j-pop', 'pop', 'hip-hop', 'r-n-b', 'rock', 'indie']
-    tags_html = "".join([
-        f"<span style='display:inline-block; background:rgba(199,125,255,0.16); border:1px solid rgba(199,125,255,0.35); color:#f3e8ff; border-radius:20px; padding:5px 14px; margin:4px 6px 4px 0; font-size:13px;'>{genre_map.get(g, g)}</span>"
-        for g in tag_genres
-    ])
-    st.markdown(f"<div>{tags_html}</div>", unsafe_allow_html=True)
+    st.markdown("<div style='height: 20px;'></div>", unsafe_allow_html=True)
 
-    # 精選熱門推薦歌單（2 欄玻璃卡片）
-    st.markdown("<div style='margin-top: 28px; margin-bottom: 12px; font-size: 15px; font-weight: bold; color: #e0d4f7;'>🔥 不知道搜什麼？試試這些熱門歌曲</div>", unsafe_allow_html=True)
-    top_songs = df.sort_values(by='popularity', ascending=False).drop_duplicates(subset=['artists_zh']).head(8)
-    col_l, col_r = st.columns(2)
-    song_card_style = (
-        "background: rgba(15, 18, 35, 0.55);"
-        "border: 1px solid rgba(255, 255, 255, 0.12);"
-        "border-left: 3px solid #c77dff;"
-        "border-radius: 10px;"
-        "padding: 12px 14px;"
-        "margin-bottom: 10px;"
-    )
-    for i, (_, row) in enumerate(top_songs.iterrows()):
-        g_name = genre_map.get(row['track_genre'], row['track_genre'])
-        html = (
-            f"<div style='{song_card_style}'>"
-            f"<div style='font-size: 15px; font-weight: bold; color: #FFFFFF;'>{row['track_name']}</div>"
-            f"<div style='font-size: 12px; color: #cfc2e8; margin-top: 3px;'>{row['artists_zh']} · {g_name}</div>"
-            f"</div>"
+    # 左邊放熱門歌曲（占 3 份寬），右邊放小小的支援熱門曲風（占 1 份寬）
+    main_col, side_col = st.columns([3, 1], gap="medium")
+
+    with main_col:
+        st.markdown("<div style='margin-bottom: 10px; font-size: 15px; font-weight: bold; color: #e0d4f7;'>🔥 不知道搜什麼？試試這些熱門歌曲</div>", unsafe_allow_html=True)
+        top_songs = df.sort_values(by='popularity', ascending=False).drop_duplicates(subset=['artists_zh']).head(8)
+        col_l, col_r = st.columns(2)
+        song_card_style = (
+            "background: rgba(15, 18, 35, 0.55);"
+            "border: 1px solid rgba(255, 255, 255, 0.12);"
+            "border-left: 3px solid #c77dff;"
+            "border-radius: 10px;"
+            "padding: 10px 12px;"
+            "margin-bottom: 10px;"
         )
-        if i % 2 == 0:
-            col_l.markdown(html, unsafe_allow_html=True)
-        else:
-            col_r.markdown(html, unsafe_allow_html=True)
+        for i, (_, row) in enumerate(top_songs.iterrows()):
+            g_name = genre_map.get(row['track_genre'], row['track_genre'])
+            html = (
+                f"<div style='{song_card_style}'>"
+                f"<div style='font-size: 14px; font-weight: bold; color: #FFFFFF;'>{row['track_name']}</div>"
+                f"<div style='font-size: 11px; color: #cfc2e8; margin-top: 2px;'>{row['artists_zh']} · {g_name}</div>"
+                f"</div>"
+            )
+            if i % 2 == 0:
+                col_l.markdown(html, unsafe_allow_html=True)
+            else:
+                col_r.markdown(html, unsafe_allow_html=True)
+
+    with side_col:
+        st.markdown("<div style='margin-bottom: 10px; font-size: 13px; font-weight: bold; color: #e0d4f7;'>🎧 支援熱門曲風</div>", unsafe_allow_html=True)
+        tag_genres = ['mandopop', 'k-pop', 'j-pop', 'pop', 'hip-hop', 'r-n-b', 'rock', 'indie']
+        tags_html = "".join([
+            f"<span style='display:inline-block; background:rgba(199,125,255,0.16); border:1px solid rgba(199,125,255,0.35); color:#f3e8ff; border-radius:16px; padding:3px 9px; margin:3px 4px 3px 0; font-size:11px;'>{genre_map.get(g, g)}</span>"
+            for g in tag_genres
+        ])
+        st.markdown(f"<div style='background:rgba(255,255,255,0.04); border:1px solid rgba(255,255,255,0.1); border-radius:12px; padding:10px;'>{tags_html}</div>", unsafe_allow_html=True)
 
     # 底部小說明
     st.markdown("""
-        <div style='margin-top: 24px; padding: 12px 16px; background: rgba(255,255,255,0.04); border-radius: 10px; font-size: 12px; color: #b8a8d8; text-align: center;'>
-            💡 推薦原理：依據舞曲感、能量、響度、語音感、原聲度、節奏速度 (BPM) 等 9 項音訊特徵，即時計算 Cosine Similarity 餘弦相似度。
+        <div style='margin-top: 20px; padding: 12px 16px; background: rgba(255,255,255,0.04); border-radius: 10px; font-size: 12px; color: #b8a8d8; text-align: center;'>
+             推薦原理：依據舞曲感、能量、響度、語音感、原聲度、節奏速度  等特徵，即時計算相似度。
         </div>
     """, unsafe_allow_html=True)
