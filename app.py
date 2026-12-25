@@ -63,6 +63,26 @@ st.markdown("""
         color: #FFFFFF !important;
         border-bottom: 1px solid rgba(255, 255, 255, 0.15) !important;
     }
+    /* 把純白搜尋框改成深色玻璃質感 */
+.stTextInput input {
+    background-color: rgba(255, 255, 255, 0.08) !important;
+    color: #ffffff !important;
+    border: 1px solid rgba(255, 255, 255, 0.2) !important;
+    border-radius: 12px !important;
+    padding: 12px 16px !important;
+    backdrop-filter: blur(10px) !important;
+}
+
+/* 搜尋框裡面的提示文字（例如：Shape of You...）改成柔和的淺灰色 */
+.stTextInput input::placeholder {
+    color: rgba(255, 255, 255, 0.5) !important;
+}
+
+/* 點進去打字時外框發一點紫光 */
+.stTextInput input:focus {
+    border-color: #c084fc !important;
+    box-shadow: 0 0 0 2px rgba(192, 132, 252, 0.25) !important;
+}
     </style>
 """, unsafe_allow_html=True)
 
