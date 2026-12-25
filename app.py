@@ -6,23 +6,30 @@ from sklearn.metrics.pairwise import cosine_similarity
 
 st.set_page_config(page_title="音樂推薦系統", page_icon="🎵", layout="centered")
 
-# 漸層背景與按鈕樣式（Spotify 深色質感風）
+# 漸層背景與按鈕樣式（午夜紫羅蘭風）
 st.markdown("""
     <style>
     .stApp {
-        background: linear-gradient(135deg, #0f2027, #203a43, #2c5364);
+        background: linear-gradient(135deg, #1a1a2e, #16213e, #4a1c6b);
         color: white;
     }
+    /* 按鈕樣式 */
     div.stButton > button:first-child {
-        background-color:#181818;
+        background: linear-gradient(90deg, #7b2ff7, #f107a3);
         color: white;
         border: none;
         border-radius: 20px;
         font-weight: bold;
+        padding: 0.5rem 1.5rem;
     }
     div.stButton > button:first-child:hover {
-        background-color: #1ed760;
+        opacity: 0.9;
         color: white;
+    }
+    /* 讓輸入框上方的標題文字清楚顯示為白色 */
+    .stTextInput label p {
+        color: white !important;
+        font-weight: bold;
     }
     </style>
 """, unsafe_allow_html=True)
