@@ -146,7 +146,7 @@ if st.button("推薦 5 首類似歌曲", type="primary") and song_input:
                 color: #FFFFFF;
                 font-size: 16px;
             ">
-                <span style="color: #c77dff; font-weight: bold;">基準歌曲：</span>
+                <span style="color: #c77dff; font-weight: bold;">參考歌曲：</span>
                 <strong style="color: #FFFFFF;">{target['track_name']}</strong>
                 <span style="color: #E0E0E0;"> — {target['artists_zh']}（{genre_zh}）</span>
             </div>
