@@ -5,6 +5,28 @@ from sklearn.preprocessing import StandardScaler
 from sklearn.metrics.pairwise import cosine_similarity
 
 st.set_page_config(page_title="音樂推薦系統", page_icon="🎵", layout="centered")
+
+# 漸層背景與按鈕樣式（Spotify 深色質感風）
+st.markdown("""
+    <style>
+    .stApp {
+        background: linear-gradient(135deg, #0f2027, #203a43, #2c5364);
+        color: white;
+    }
+    div.stButton > button:first-child {
+        background-color: #1DB954;
+        color: white;
+        border: none;
+        border-radius: 20px;
+        font-weight: bold;
+    }
+    div.stButton > button:first-child:hover {
+        background-color: #1ed760;
+        color: white;
+    }
+    </style>
+""", unsafe_allow_html=True)
+
 st.title("🎵 音樂推薦系統")
 
 genre_map = {
@@ -28,11 +50,9 @@ def load_data():
 
 df, X_scaled = load_data()
 
-# 極簡操作區：可搜歌名或歌手名字
-song_input = st.text_input("輸入歌名或歌手關鍵字", placeholder="例如：Shape of You、Ed Sheeran、jay chou")
+song_input = st.text_input("輸入歌名或歌手關鍵字", placeholder="例如：Shape of You、Ed Sheeran、Jay Chou")
 
 if st.button("推薦 5 首類似歌曲", type="primary") and song_input:
-    # 同時搜尋歌名 (track_name) 與歌手 (artists)
     matches = df[
         df['track_name'].str.contains(song_input, case=False, na=False) |
         df['artists'].str.contains(song_input, case=False, na=False)
@@ -44,9 +64,8 @@ if st.button("推薦 5 首類似歌曲", type="primary") and song_input:
         target = df.loc[idx]
         genre_zh = genre_map.get(target['track_genre'], target['track_genre'])
 
-        st.info(f"歌曲：**{target['track_name']}** — {target['artists']}（{genre_zh}）")
+        st.info(f"基準歌曲：**{target['track_name']}** — {target['artists']}（{genre_zh}）")
 
-        # 固定條件：同曲風 + 熱門度 >= 50（找不到就自動放寬）
         mask = (df['popularity'] >= 50) & (df.index != idx) & (df['track_genre'] == target['track_genre'])
         cand_indices = df[mask].index
         if len(cand_indices) < 5:
