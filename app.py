@@ -34,11 +34,20 @@ st.markdown("""
     div.stButton > button:first-child:hover {
         opacity: 0.9;
     }
-    div[data-testid="stAlert"] {
-        background-color: rgba(255, 255, 255, 0.12) !important;
-        border: 1px solid rgba(255, 255, 255, 0.25) !important;
+    /* st.warning 等提示框統一深色底 + 清楚純白字 */
+    div[data-testid="stAlert"],
+    div[data-testid="stAlertContainer"] {
+        background-color: rgba(15, 18, 35, 0.85) !important;
+        border: 1px solid #9d4edd !important;
+        border-radius: 12px !important;
+    }
+    div[data-testid="stAlert"] p,
+    div[data-testid="stAlert"] strong,
+    div[data-testid="stAlert"] span,
+    div[data-testid="stAlert"] div {
         color: #FFFFFF !important;
     }
+    /* 表格樣式 */
     table {
         background-color: rgba(0, 0, 0, 0.35) !important;
         color: #FFFFFF !important;
@@ -95,7 +104,6 @@ def translate_artists(artist_str):
     translated = [artist_map.get(p, p) for p in parts]
     return '、'.join(translated)
 
-# 反向對照：輸入中文也能查到英文名
 reverse_artist_map = {zh: en for en, zh in artist_map.items()}
 
 @st.cache_data
@@ -103,7 +111,6 @@ def load_data():
     csv_path = os.path.join(os.path.dirname(__file__), 'dataset.csv')
     df = pd.read_csv(csv_path)
     df = df.drop_duplicates(subset=['track_name', 'artists']).reset_index(drop=True)
-    # 預先算好中文歌手欄位，方便搜尋和顯示
     df['artists_zh'] = df['artists'].apply(translate_artists)
     features = ['danceability', 'energy', 'loudness', 'speechiness',
                 'acousticness', 'instrumentalness', 'liveness', 'valence', 'tempo']
@@ -115,7 +122,6 @@ df, X_scaled = load_data()
 song_input = st.text_input("輸入歌名或歌手關鍵字", placeholder="例如：Shape of You、周杰倫、林俊傑")
 
 if st.button("推薦 5 首類似歌曲", type="primary") and song_input:
-    # 如果輸入的是對照表裡的中文歌手名，也順便查它的英文原名
     search_key = reverse_artist_map.get(song_input.strip(), song_input.strip())
     matches = df[
         df['track_name'].str.contains(song_input, case=False, na=False) |
@@ -129,7 +135,22 @@ if st.button("推薦 5 首類似歌曲", type="primary") and song_input:
         target = df.loc[idx]
         genre_zh = genre_map.get(target['track_genre'], target['track_genre'])
 
-        st.info(f"基準歌曲：**{target['track_name']}** — {target['artists_zh']}（{genre_zh}）")
+        # 基準歌曲：深色底 + 粉紫左邊框 + 清楚純白字
+        st.markdown(f"""
+            <div style="
+                background-color: rgba(15, 18, 35, 0.85);
+                border-left: 5px solid #f107a3;
+                padding: 14px 18px;
+                border-radius: 10px;
+                margin: 12px 0 18px 0;
+                color: #FFFFFF;
+                font-size: 16px;
+            ">
+                <span style="color: #c77dff; font-weight: bold;">基準歌曲：</span>
+                <strong style="color: #FFFFFF;">{target['track_name']}</strong>
+                <span style="color: #E0E0E0;"> — {target['artists_zh']}（{genre_zh}）</span>
+            </div>
+        """, unsafe_allow_html=True)
 
         mask = (df['popularity'] >= 50) & (df.index != idx) & (df['track_genre'] == target['track_genre'])
         cand_indices = df[mask].index
