@@ -1,4 +1,5 @@
 import os
+import tempfile
 import streamlit as st
 import pandas as pd
 from sklearn.preprocessing import StandardScaler
@@ -136,23 +137,65 @@ def load_data():
     X_scaled = StandardScaler().fit_transform(df[features].fillna(0))
     return df, X_scaled
 
+@st.cache_resource
+def load_whisper_model():
+    from faster_whisper import WhisperModel
+    # 使用最小、最快的 tiny 模型，CPU int8 模式節省記憶體
+    return WhisperModel("tiny", device="cpu", compute_type="int8")
+
 df, X_scaled = load_data()
 df['artists_zh'] = df['artists'].apply(translate_artists)
 
-with st.expander("🎧 進階功能：上傳音檔自動辨別曲風並推薦"):
-    uploaded_file = st.file_uploader("上傳 .mp3 或 .wav 音檔（建議 10~30 秒片段）", type=["mp3", "wav"])
+with st.expander("🎧 進階功能：上傳音檔自動辨別語言、曲風並推薦"):
+    uploaded_file = st.file_uploader("上傳 .mp3 或 .wav 音檔（建議 10~30 秒含人聲片段）", type=["mp3", "wav"])
     if uploaded_file is not None:
         st.audio(uploaded_file)
         if st.button("開始分析音檔曲風"):
-            with st.spinner("正在解析 9 項音訊特徵..."):
-                # 1. 避開前奏，嘗試讀取中間 30 秒片段
+            with st.spinner("正在辨識語言與解析 9 項音訊特徵..."):
+                # --- 步驟 1：使用 faster-whisper tiny 聽音辨識語言 ---
+                lang_to_genre = {
+                    'ja': ['j-pop'],
+                    'ko': ['k-pop'],
+                    'zh': ['mandopop', 'cantopop'],
+                }
+                lang_names = {
+                    'ja': '日文 (j-pop)',
+                    'ko': '韓文 (k-pop)',
+                    'zh': '中文 (mandopop / cantopop)',
+                    'en': '英文',
+                }
+                detected_lang = None
+                detected_lang_name = "未鎖定（依純音訊特徵比對）"
+                tmp_path = None
+                try:
+                    whisper_model = load_whisper_model()
+                    ext = os.path.splitext(uploaded_file.name)[1] or ".mp3"
+                    with tempfile.NamedTemporaryFile(delete=False, suffix=ext) as tmp:
+                        uploaded_file.seek(0)
+                        tmp.write(uploaded_file.read())
+                        tmp_path = tmp.name
+
+                    _, info = whisper_model.transcribe(tmp_path, beam_size=1, vad_filter=True)
+                    prob_pct = info.language_probability * 100
+                    if info.language in lang_to_genre and info.language_probability >= 0.4:
+                        detected_lang = lang_to_genre[info.language]
+                        detected_lang_name = f"{lang_names[info.language]}（信心度 {prob_pct:.0f}%）"
+                    elif info.language in lang_names:
+                        detected_lang_name = f"{lang_names[info.language]}（信心度 {prob_pct:.0f}%，採全主流曲風比對）"
+                except Exception:
+                    detected_lang = None
+                finally:
+                    if tmp_path and os.path.exists(tmp_path):
+                        os.remove(tmp_path)
+
+                # --- 步驟 2：讀取音檔並抽出 9 項音訊特徵（對齊 dataset.csv）---
+                uploaded_file.seek(0)
                 try:
                     y, sr = librosa.load(uploaded_file, offset=20, duration=30)
                 except Exception:
                     uploaded_file.seek(0)
                     y, sr = librosa.load(uploaded_file, duration=30)
 
-                # --- 抽出 9 項音訊特徵（對齊 dataset.csv）---
                 # 1) Tempo (BPM)
                 onset_env = librosa.onset.onset_strength(y=y, sr=sr)
                 tempo, _ = librosa.beat.beat_track(onset_envelope=onset_env, sr=sr)
@@ -180,7 +223,7 @@ with st.expander("🎧 進階功能：上傳音檔自動辨別曲風並推薦"):
                 mfcc = librosa.feature.mfcc(y=y, sr=sr, n_mfcc=13)
                 speechiness = float(np.clip(zcr * 3.0 + np.std(mfcc[1]) / 300.0, 0, 1))
 
-                # 7) Instrumentalness (器樂度：看諧波/打擊樂與頻譜頻寬分布估算)
+                # 7) Instrumentalness (器樂度：看諧波/打擊樂能量比例估算)
                 y_harm, y_perc = librosa.effects.hpss(y)
                 harm_ratio = float(np.mean(np.abs(y_harm)) / (np.mean(np.abs(y_harm)) + np.mean(np.abs(y_perc)) + 1e-6))
                 instrumentalness = float(np.clip((harm_ratio - 0.55) * 1.5, 0, 1))
@@ -193,7 +236,7 @@ with st.expander("🎧 進階功能：上傳音檔自動辨別曲風並推薦"):
                 chroma = librosa.feature.chroma_stft(y=y, sr=sr)
                 valence = float(np.clip(0.5 * centroid_norm + 0.3 * bpm_score + 0.2 * np.std(np.mean(chroma, axis=1)), 0, 1))
 
-                # --- 與資料庫 9 項特徵做標準化與餘弦相似度比對 ---
+                # --- 步驟 3：篩選對應語言或主流曲風曲庫，計算餘弦相似度 ---
                 audio_feats = [
                     'danceability', 'energy', 'loudness', 'speechiness',
                     'acousticness', 'instrumentalness', 'liveness', 'valence', 'tempo'
@@ -203,8 +246,11 @@ with st.expander("🎧 進階功能：上傳音檔自動辨別曲風並推薦"):
                     'indie', 'jazz', 'classical', 'metal', 'country',
                     'mandopop', 'cantopop', 'k-pop', 'j-pop'
                 ]
-                sub_df = df[(df['track_genre'].isin(main_genres)) & (df['popularity'] >= 40)].reset_index(drop=True)
-                if len(sub_df) < 100:
+                if detected_lang:
+                    sub_df = df[df['track_genre'].isin(detected_lang)].reset_index(drop=True)
+                else:
+                    sub_df = df[(df['track_genre'].isin(main_genres)) & (df['popularity'] >= 40)].reset_index(drop=True)
+                if len(sub_df) < 10:
                     sub_df = df.copy().reset_index(drop=True)
 
                 scaler_audio = StandardScaler()
@@ -240,7 +286,10 @@ with st.expander("🎧 進階功能：上傳音檔自動辨別曲風並推薦"):
                         <div style="font-size: 18px; font-weight: bold;">
                             🎯 最可能曲風：<span style="color: #72efdd;">{pred_genre_zh}</span>
                         </div>
-                        <div style="font-size: 13px; color: #f3e8ff; margin-top: 6px;">
+                        <div style="font-size: 13px; color: #ffd166; margin-top: 6px;">
+                            🌐 AI 語音偵測：{detected_lang_name}
+                        </div>
+                        <div style="font-size: 13px; color: #f3e8ff; margin-top: 4px;">
                             📊 前三名機率：{top3_text}
                         </div>
                         <div style="font-size: 12px; color: #b8a8d8; margin-top: 8px; line-height: 1.6;">
