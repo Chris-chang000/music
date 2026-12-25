@@ -6,17 +6,35 @@ from sklearn.metrics.pairwise import cosine_similarity
 
 st.set_page_config(page_title="音樂推薦系統", page_icon="🎵", layout="centered")
 
-# 漸層背景與按鈕樣式（午夜紫羅蘭風）
+# 修正：隱藏頂部白條 + 全部文字與表格清楚顯示（午夜紫羅蘭風）
 st.markdown("""
     <style>
+    /* 1. 讓頂部原本那條白色列變透明 */
+    header[data-testid="stHeader"] {
+        background-color: transparent !important;
+    }
+
+    /* 2. 整個網站漸層背景 */
     .stApp {
         background: linear-gradient(135deg, #1a1a2e, #16213e, #4a1c6b);
-        color: white;
+        color: #FFFFFF;
     }
-    /* 按鈕樣式 */
+
+    /* 3. 所有標題與一般文字強制設為白色 */
+    h1, h2, h3, p, span, label, div[data-testid="stMarkdownContainer"] {
+        color: #FFFFFF !important;
+    }
+
+    /* 4. 輸入框文字與底色（白底黑字最清楚） */
+    div[data-baseweb="input"] input {
+        color: #111111 !important;
+        background-color: #FFFFFF !important;
+    }
+
+    /* 5. 按鈕樣式 */
     div.stButton > button:first-child {
         background: linear-gradient(90deg, #7b2ff7, #f107a3);
-        color: white;
+        color: #FFFFFF !important;
         border: none;
         border-radius: 20px;
         font-weight: bold;
@@ -24,12 +42,30 @@ st.markdown("""
     }
     div.stButton > button:first-child:hover {
         opacity: 0.9;
-        color: white;
     }
-    /* 讓輸入框上方的標題文字清楚顯示為白色 */
-    .stTextInput label p {
-        color: white !important;
-        font-weight: bold;
+
+    /* 6. st.info 提示框（改成深色半透明底 + 白字） */
+    div[data-testid="stAlert"] {
+        background-color: rgba(255, 255, 255, 0.12) !important;
+        border: 1px solid rgba(255, 255, 255, 0.25) !important;
+        color: #FFFFFF !important;
+    }
+
+    /* 7. st.table 表格（半透明深色底 + 白字 + 淡框線） */
+    table {
+        background-color: rgba(0, 0, 0, 0.35) !important;
+        color: #FFFFFF !important;
+        border-radius: 10px;
+        overflow: hidden;
+    }
+    thead tr th {
+        background-color: rgba(123, 47, 247, 0.45) !important;
+        color: #FFFFFF !important;
+        border-bottom: 1px solid rgba(255, 255, 255, 0.2) !important;
+    }
+    tbody tr td, tbody tr th {
+        color: #FFFFFF !important;
+        border-bottom: 1px solid rgba(255, 255, 255, 0.15) !important;
     }
     </style>
 """, unsafe_allow_html=True)
