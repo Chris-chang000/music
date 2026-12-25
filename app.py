@@ -6,32 +6,23 @@ from sklearn.metrics.pairwise import cosine_similarity
 
 st.set_page_config(page_title="音樂推薦系統", page_icon="🎵", layout="centered")
 
-# 修正：隱藏頂部白條 + 全部文字與表格清楚顯示（午夜紫羅蘭風）
+# 樣式：透明頂部列 + 午夜紫羅蘭漸層 + 清楚白字與半透明表格
 st.markdown("""
     <style>
-    /* 1. 讓頂部原本那條白色列變透明 */
     header[data-testid="stHeader"] {
         background-color: transparent !important;
     }
-
-    /* 2. 整個網站漸層背景 */
     .stApp {
         background: linear-gradient(135deg, #1a1a2e, #16213e, #4a1c6b);
         color: #FFFFFF;
     }
-
-    /* 3. 所有標題與一般文字強制設為白色 */
     h1, h2, h3, p, span, label, div[data-testid="stMarkdownContainer"] {
         color: #FFFFFF !important;
     }
-
-    /* 4. 輸入框文字與底色（白底黑字最清楚） */
     div[data-baseweb="input"] input {
         color: #111111 !important;
         background-color: #FFFFFF !important;
     }
-
-    /* 5. 按鈕樣式 */
     div.stButton > button:first-child {
         background: linear-gradient(90deg, #7b2ff7, #f107a3);
         color: #FFFFFF !important;
@@ -43,15 +34,11 @@ st.markdown("""
     div.stButton > button:first-child:hover {
         opacity: 0.9;
     }
-
-    /* 6. st.info 提示框（改成深色半透明底 + 白字） */
     div[data-testid="stAlert"] {
         background-color: rgba(255, 255, 255, 0.12) !important;
         border: 1px solid rgba(255, 255, 255, 0.25) !important;
         color: #FFFFFF !important;
     }
-
-    /* 7. st.table 表格（半透明深色底 + 白字 + 淡框線） */
     table {
         background-color: rgba(0, 0, 0, 0.35) !important;
         color: #FFFFFF !important;
@@ -81,11 +68,43 @@ genre_map = {
     'cantopop': '粵語流行 (cantopop)', 'k-pop': '韓流 (k-pop)', 'j-pop': '日流 (j-pop)',
 }
 
+# 常見華語/粵語歌手英文名 → 中文名對照表
+artist_map = {
+    'Jay Chou': '周杰倫', 'JJ Lin': '林俊傑', 'Mayday': '五月天',
+    'Eason Chan': '陳奕迅', 'G.E.M.': '鄧紫棋', 'Eric Chou': '周興哲',
+    'Jolin Tsai': '蔡依林', 'Hebe Tien': '田馥甄', 'S.H.E': 'S.H.E',
+    'A-Lin': 'A-Lin', 'Jam Hsiao': '蕭敬騰', 'Yoga Lin': '林宥嘉',
+    'Weibird': '韋禮安', 'Ronghao Li': '李榮浩', 'Joker Xue': '薛之謙',
+    'Waa Wei': '魏如萱', 'Sodagreen': '蘇打綠', 'Crowd Lu': '盧廣仲',
+    'Namewee': '黃明志', 'Leehom Wang': '王力宏', 'David Tao': '陶喆',
+    'Rainie Yang': '楊丞琳', 'Cyndi Wang': '王心凌', 'Angela Zhang': '張韶涵',
+    'Show Lo': '羅志祥', 'A-Mei': '張惠妹', 'Tanya Chua': '蔡健雅',
+    'Wakin Chau': '周華健', 'Fish Leong': '梁靜茹', 'Stefanie Sun': '孫燕姿',
+    'Elva Hsiao': '蕭亞軒', 'J.Sheon': 'J.Sheon', 'OZI': 'ØZI',
+    'Accusefive': '告五人', 'EggPlantEgg': '茄子蛋', 'No Party For Cao Dong': '草東沒有派對',
+    'Hins Cheung': '張敬軒', 'Joey Yung': '容祖兒', 'Miriam Yeung': '楊千嬅',
+    'Leo Ku': '古巨基', 'Hacken Lee': '李克勤', 'Jacky Cheung': '張學友',
+    'Andy Lau': '劉德華', 'Leslie Cheung': '張國榮', 'Faye Wong': '王菲',
+}
+
+def translate_artists(artist_str):
+    """將資料集裡的英文歌手名轉成中文（支援合唱歌手用分號隔開）"""
+    if pd.isna(artist_str):
+        return ""
+    parts = [p.strip() for p in str(artist_str).split(';')]
+    translated = [artist_map.get(p, p) for p in parts]
+    return '、'.join(translated)
+
+# 反向對照：輸入中文也能查到英文名
+reverse_artist_map = {zh: en for en, zh in artist_map.items()}
+
 @st.cache_data
 def load_data():
     csv_path = os.path.join(os.path.dirname(__file__), 'dataset.csv')
     df = pd.read_csv(csv_path)
     df = df.drop_duplicates(subset=['track_name', 'artists']).reset_index(drop=True)
+    # 預先算好中文歌手欄位，方便搜尋和顯示
+    df['artists_zh'] = df['artists'].apply(translate_artists)
     features = ['danceability', 'energy', 'loudness', 'speechiness',
                 'acousticness', 'instrumentalness', 'liveness', 'valence', 'tempo']
     X_scaled = StandardScaler().fit_transform(df[features].fillna(0))
@@ -93,12 +112,15 @@ def load_data():
 
 df, X_scaled = load_data()
 
-song_input = st.text_input("輸入歌名或歌手關鍵字", placeholder="例如：Shape of You、Ed Sheeran、Jay Chou")
+song_input = st.text_input("輸入歌名或歌手關鍵字", placeholder="例如：Shape of You、周杰倫、林俊傑")
 
 if st.button("推薦 5 首類似歌曲", type="primary") and song_input:
+    # 如果輸入的是對照表裡的中文歌手名，也順便查它的英文原名
+    search_key = reverse_artist_map.get(song_input.strip(), song_input.strip())
     matches = df[
         df['track_name'].str.contains(song_input, case=False, na=False) |
-        df['artists'].str.contains(song_input, case=False, na=False)
+        df['artists'].str.contains(search_key, case=False, na=False) |
+        df['artists_zh'].str.contains(song_input, case=False, na=False)
     ]
     if matches.empty:
         st.warning("找不到這首歌或這位歌手，換個關鍵字試試看！")
@@ -107,7 +129,7 @@ if st.button("推薦 5 首類似歌曲", type="primary") and song_input:
         target = df.loc[idx]
         genre_zh = genre_map.get(target['track_genre'], target['track_genre'])
 
-        st.info(f"基準歌曲：**{target['track_name']}** — {target['artists']}（{genre_zh}）")
+        st.info(f"基準歌曲：**{target['track_name']}** — {target['artists_zh']}（{genre_zh}）")
 
         mask = (df['popularity'] >= 50) & (df.index != idx) & (df['track_genre'] == target['track_genre'])
         cand_indices = df[mask].index
@@ -128,12 +150,12 @@ if st.button("推薦 5 首類似歌曲", type="primary") and song_input:
             if len(selected_indices) == 5:
                 break
 
-        result = df.iloc[selected_indices][['track_name', 'artists', 'track_genre']].copy()
+        result = df.iloc[selected_indices][['track_name', 'artists_zh', 'track_genre']].copy()
         result['track_genre'] = result['track_genre'].map(lambda g: genre_map.get(g, g))
         result['相似度'] = selected_scores
         result = result.rename(columns={
             'track_name': '歌名',
-            'artists': '歌手',
+            'artists_zh': '歌手',
             'track_genre': '曲風'
         }).reset_index(drop=True)
         result.index += 1
