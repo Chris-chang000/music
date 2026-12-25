@@ -197,6 +197,6 @@ else:
     with c1:
         st.markdown(f"<div style='{card_style}'><div style='font-size: 24px; font-weight: bold; color: #f107a3;'>{len(df):,}</div><div style='font-size: 13px; color: #d8c8f0; margin-top: 4px;'>首收錄歌曲</div></div>", unsafe_allow_html=True)
     with c2:
-        st.markdown(f"<div style='{card_style}'><div style='font-size: 24px; font-weight: bold; color: #c77dff;'>9 項</div><div style='font-size: 13px; color: #d8c8f0; margin-top: 4px;'>Spotify 音訊特徵</div></div>", unsafe_allow_html=True)
+        st.markdown(f"<div style='{card_style}'><div style='font-size: 24px; font-weight: bold; color: #c77dff;'>{df['track_genre'].nunique()} 種</div><div style='font-size: 13px; color: #d8c8f0; margin-top: 4px;'>音樂曲風</div></div>", unsafe_allow_html=True)
     with c3:
-        st.markdown(f"<div style='{card_style}'><div style='font-size: 24px; font-weight: bold; color: #72efdd;'>餘弦相似度</div><div style='font-size: 13px; color: #d8c8f0; margin-top: 4px;'>即時比對計算</div></div>", unsafe_allow_html=True)
+        st.markdown(f"<div style='{card_style}'><div style='font-size: 24px; font-weight: bold; color: #72efdd;'>相似度</div><div style='font-size: 13px; color: #d8c8f0; margin-top: 4px;'>即時比對計算</div></div>", unsafe_allow_html=True)
