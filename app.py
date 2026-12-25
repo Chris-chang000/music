@@ -93,7 +93,7 @@ artist_map = {
     'Accusefive': '告五人', 'EggPlantEgg': '茄子蛋', 'No Party For Cao Dong': '草東沒有派對',
     'Hins Cheung': '張敬軒', 'Joey Yung': '容祖兒', 'Miriam Yeung': '楊千嬅',
     'Leo Ku': '古巨基', 'Hacken Lee': '李克勤', 'Jacky Cheung': '張學友',
-    'Andy Lau': '劉德華', 'Leslie Cheung': '張國榮', 'Faye Wong': '王菲',
+    'Andy Lau': '劉德華', 'Leslie Cheung': '張國榮', 'Faye Wong': '王菲','Gary Chaw': '曹格', 'Pets Tseng': '曾沛慈', 'Cheer Chen': '陳綺貞',
 }
 
 def translate_artists(artist_str):
