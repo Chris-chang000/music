@@ -185,7 +185,7 @@ with st.expander("🎧 進階功能：上傳音檔自動辨別語言、曲風並
                     prob_pct = info.language_probability * 100
                     if info.language in lang_to_genre and info.language_probability >= 0.25:
                         detected_lang = lang_to_genre[info.language]
-                        detected_lang_name = f"{lang_names[info.language]}（信心度 {prob_pct:.0f}%）"
+                        detected_lang_name = f"{lang_names[info.language]}（準確度 {prob_pct:.0f}%）"
                     else:
                         detected_lang_name = f"偵測為 {info.language}（信心度 {prob_pct:.0f}%，採全主流曲風比對）"
                 except Exception as e:
@@ -281,13 +281,13 @@ with st.expander("🎧 進階功能：上傳音檔自動辨別語言、曲風並
                         color: #FFFFFF;
                     ">
                         <div style="font-size: 18px; font-weight: bold;">
-                            🎯 最可能曲風：<span style="color: #72efdd;">{pred_genre_zh}</span>
+                            最可能曲風：<span style="color: #72efdd;">{pred_genre_zh}</span>
                         </div>
                         <div style="font-size: 13px; color: #ffd166; margin-top: 6px;">
-                            🌐 AI 語音偵測：{detected_lang_name}
+                            語音偵測：{detected_lang_name}
                         </div>
                         <div style="font-size: 13px; color: #f3e8ff; margin-top: 4px;">
-                            📊 前三名機率：{top3_text}
+                             前三名機率：{top3_text}
                         </div>
                         <div style="font-size: 12px; color: #b8a8d8; margin-top: 8px; line-height: 1.6;">
                             BPM：{tempo:.1f} ｜ 舞曲感：{danceability:.2f} ｜ 能量：{energy:.2f} ｜ 響度：{loudness:.1f} dB<br>
