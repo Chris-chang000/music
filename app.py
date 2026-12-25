@@ -62,7 +62,7 @@ if st.button("推薦 5 首類似歌曲", type="primary") and song_input:
             if artist not in seen_artists:
                 seen_artists.add(artist)
                 selected_indices.append(curr_idx)
-                selected_scores.append(round(scores[pos], 4))
+                selected_scores.append(f"{scores[pos] * 100:.2f}%")
             if len(selected_indices) == 5:
                 break
 
