@@ -6,7 +6,7 @@ from sklearn.metrics.pairwise import cosine_similarity
 import numpy as np
 import librosa
 
-st.set_page_config(page_title="音樂推薦系統", page_icon="🎵", layout="centered")
+st.set_page_config(page_title="音樂推薦系統", layout="centered")
 
 # 樣式：透明頂部列 + 午夜紫羅蘭漸層 + 清楚白字與半透明表格
 st.markdown("""
@@ -82,7 +82,7 @@ st.markdown("""
     </style>
 """, unsafe_allow_html=True)
 
-st.title("🎵 音樂推薦系統")
+st.title(" 音樂推薦系統")
 
 genre_map = {
     'pop': '流行 (pop)', 'rock': '搖滾 (rock)', 'hip-hop': '嘻哈 (hip-hop)',
@@ -145,7 +145,7 @@ def load_whisper_model():
 df, X_scaled = load_data()
 df['artists_zh'] = df['artists'].apply(translate_artists)
 
-with st.expander("🎧 進階功能：上傳音檔自動辨別語言、曲風並推薦"):
+with st.expander(" 進階功能：上傳音檔自動辨別語言、曲風並推薦"):
     uploaded_file = st.file_uploader("上傳 .mp3 或 .wav 音檔（建議 10~30 秒含人聲片段）", type=["mp3", "wav"])
     if uploaded_file is not None:
         st.audio(uploaded_file)
@@ -287,7 +287,7 @@ with st.expander("🎧 進階功能：上傳音檔自動辨別語言、曲風並
                             語音偵測：{detected_lang_name}
                         </div>
                         <div style="font-size: 13px; color: #f3e8ff; margin-top: 4px;">
-                             前三名機率：{top3_text}
+                             機率：{top3_text}
                         </div>
                         <div style="font-size: 12px; color: #b8a8d8; margin-top: 8px; line-height: 1.6;">
                             BPM：{tempo:.1f} ｜ 舞曲感：{danceability:.2f} ｜ 能量：{energy:.2f} ｜ 響度：{loudness:.1f} dB<br>
@@ -427,7 +427,7 @@ else:
                 col_r.markdown(html, unsafe_allow_html=True)
 
     with side_col:
-        st.markdown("<div style='margin-bottom: 10px; font-size: 13px; font-weight: bold; color: #e0d4f7;'>🎧 支援熱門曲風</div>", unsafe_allow_html=True)
+        st.markdown("<div style='margin-bottom: 10px; font-size: 13px; font-weight: bold; color: #e0d4f7;'> 支援熱門曲風</div>", unsafe_allow_html=True)
         tag_genres = ['mandopop', 'k-pop', 'j-pop', 'pop', 'hip-hop', 'r-n-b', 'rock', 'indie']
         tags_html = "".join([
             f"<span style='display:inline-block; background:rgba(199,125,255,0.16); border:1px solid rgba(199,125,255,0.35); color:#f3e8ff; border-radius:16px; padding:3px 9px; margin:3px 4px 3px 0; font-size:11px;'>{genre_map.get(g, g)}</span>"
