@@ -402,7 +402,7 @@ else:
     main_col, side_col = st.columns([3, 1], gap="medium")
 
     with main_col:
-        st.markdown("<div style='margin-bottom: 10px; font-size: 15px; font-weight: bold; color: #e0d4f7;'>🔥 不知道搜什麼？試試這些熱門歌曲</div>", unsafe_allow_html=True)
+        st.markdown("<div style='margin-bottom: 10px; font-size: 15px; font-weight: bold; color: #e0d4f7;'> 試試這些熱門歌曲</div>", unsafe_allow_html=True)
         top_songs = df.sort_values(by='popularity', ascending=False).drop_duplicates(subset=['artists_zh']).head(8)
         col_l, col_r = st.columns(2)
         song_card_style = (
